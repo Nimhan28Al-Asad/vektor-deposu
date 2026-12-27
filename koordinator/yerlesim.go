@@ -2,9 +2,12 @@ package koordinator
 
 import (
 	"context" // Context
-	"errors"  // New
+	"encoding/binary"
+	"errors" // New
 
 	"vektordeposu/vektor" // Sonuc
+
+	"hash/fnv" // FNV-1a
 )
 
 // Yerlesim, kayıtların hangi düğümlerde saklanacağına karar veren ve kayıtları
@@ -48,23 +51,53 @@ var (
 //     eşlemesini ve yeni katılan düğümlerin nasıl kullanılacağını kurgulayınız.
 //     Yük dengesi ölçütü: 10.000 ADD sonrasında her düğümdeki kayıt sayısı
 //     ortalamanın ±%20'si içinde olmalıdır.
+
 //   - Ekle: id katalogda varsa ErrVar. Aynı id için eşzamanlı iki Ekle'den yalnızca
 //     biri başarılı olmalıdır. R düğüme Kaydet isteklerini PARALEL gönderiniz
 //     (zaman aşımı 3 sn); başarısız olanların yerine başka canlı düğüm deneyiniz.
 //     R onay toplanamazsa ErrYetersizKopya. R onay geldiyse katalog.log'a ekleyiniz
 //     → fsync → nil.
+
 //   - Katalog: katalog.log yalnızca sona ekleme ile yazılmaktadır, biçimi sizin
 //     tasarımınızdır. Koordinatör kill -9 ile öldürülüp yeniden başlatıldığında
 //     katalog diskten yüklenmelidir. Katalogda olmayan bir id, bir düğümde bulunsa
 //     bile hiçbir cevapta görünmemelidir.
+
 //   - Getir: kopyaları sırayla deneyiniz (canlılar önce, her biri 1 sn zaman aşımı).
 //     Hiçbiri cevap vermezse ErrErisilemez.
+
 //   - Sor: bütün canlı düğümlere PARALEL sorunuz (zaman aşımı 2 sn), sonuçları
 //     birleştiriniz, aynı id'yi bir kez sayınız, katalogda olmayanları atınız,
 //     en iyi k taneyi döndürünüz (vektor.EnIyiK hazırdır).
 //
 // Düğümlerin listesi ve onlara gRPC istemcisi kume.go'dadır:
 // kume.CanliUyeler(), kume.Uye(id), kume.Istemci(id).
+
+const shardSayisi = 840 // En Küçük Ortak Kat(EKok)(3..8)
+
+func shardNO(id uint64) int {
+	var buf [8]byte
+	binary.LittleEndian.PutUint64(buf[:], id)
+	h := fnv.New64a()
+	h.Write(buf[:])
+
+	s := int(h.Sum64() % shardSayisi)
+	return s
+}
+
+func (y *ShardYerlesim) hedefDugumler(id uint64, canlilar []Uye) ([]uint32, error) {
+
+	if y.kopya <= 0 || len(canlilar) < y.kopya {
+		return nil, ErrYetersizKopya
+	}
+	s := shardNO(id)
+	hedef := make([]uint32, 0, y.kopya)
+	for r := 0; r < y.kopya; r++ {
+
+		hedef = append(hedef, canlilar[(s+r)%len(canlilar)].ID)
+	}
+	return hedef, nil
+}
 
 type ShardYerlesim struct {
 	kume  *Kume
