@@ -4,10 +4,15 @@ import (
 	"context" // Context
 	"encoding/binary"
 	"errors" // New
+	"time"
 
+	"vektordeposu/kumepb"
 	"vektordeposu/vektor" // Sonuc
 
 	"hash/fnv" // FNV-1a
+
+	"sync"
+	//add sync", "time", "vektordeposu/kumepb".
 )
 
 // Yerlesim, kayıtların hangi düğümlerde saklanacağına karar veren ve kayıtları
@@ -104,17 +109,76 @@ type ShardYerlesim struct {
 	kopya int    // R
 	veri  string // katalog.log'un klasörü
 	// TODO: katalog, shard haritası, kilitler...
+	mu      sync.Mutex
+	katalog map[uint64][]uint32
+	islemde map[uint64]bool
 }
 
 // YeniShardYerlesim, katalogu diskten yükleyip yerleşimi hazırlamaktadır.
 func YeniShardYerlesim(kume *Kume, kopya int, veri string) (*ShardYerlesim, error) {
 	// TODO
-	return nil, ErrYapilmadi
+
+	return &ShardYerlesim{kume: kume, kopya: kopya, veri: veri, katalog: map[uint64][]uint32{}, islemde: map[uint64]bool{}}, nil
 }
 
 func (y *ShardYerlesim) Ekle(ctx context.Context, id uint64, metin string, v []byte) error {
 	// TODO
-	return ErrYapilmadi
+	y.mu.Lock()
+	_, varMi := y.katalog[id]
+	if varMi || y.islemde[id] {
+		//y.mu.Unlock() right before return ErrVar
+		// (otherwise duplicate/concurrent ADDs violate §6.2).
+		y.mu.Unlock()
+		return ErrVar
+	}
+	y.islemde[id] = true
+	y.mu.Unlock()
+
+	// Ertelenmiş temizlik işlemi: ID'yi kilit altında islemde map'inden siler.
+	defer func() {
+		y.mu.Lock()
+		delete(y.islemde, id)
+		y.mu.Unlock()
+	}()
+
+	canlilar := y.kume.CanliUyeler()
+	hedefler, err := y.hedefDugumler(id, canlilar)
+	if err != nil {
+		return err
+	}
+
+	denenen := map[uint32]bool{}
+	for _, d := range hedefler {
+		denenen[d] = true
+	}
+
+	onaylanan := y.paralelKaydet(ctx, hedefler, id, metin, v)
+
+	for len(onaylanan) < y.kopya {
+		eksik := y.kopya - len(onaylanan)
+		var yedek []uint32
+		for _, u := range y.kume.CanliUyeler() {
+			if denenen[u.ID] {
+				continue
+			}
+			denenen[u.ID] = true
+			yedek = append(yedek, u.ID)
+
+			if len(yedek) == eksik {
+				break
+			}
+		}
+
+		if len(yedek) == 0 {
+			return ErrYetersizKopya
+		}
+		onaylanan = append(onaylanan, y.paralelKaydet(ctx, yedek, id, metin, v)...)
+	}
+
+	y.mu.Lock()
+	y.katalog[id] = onaylanan[:y.kopya]
+	y.mu.Unlock()
+	return nil
 }
 
 func (y *ShardYerlesim) Getir(ctx context.Context, id uint64) (string, error) {
@@ -124,10 +188,47 @@ func (y *ShardYerlesim) Getir(ctx context.Context, id uint64) (string, error) {
 
 func (y *ShardYerlesim) Sor(ctx context.Context, v []byte, k int) ([]vektor.Sonuc, int, int, error) {
 	// TODO
+
 	return nil, 0, 0, ErrYapilmadi
 }
 
 func (y *ShardYerlesim) Toplam() int {
 	// TODO
-	return 0
+	y.mu.Lock()
+	defer y.mu.Unlock()
+	return len(y.katalog)
+}
+
+func (y *ShardYerlesim) paralelKaydet(ctx context.Context, dugumler []uint32, id uint64, metin string, v []byte) []uint32 {
+
+	type kaydetSonuc struct {
+		dugumID uint32
+		err     error
+	}
+
+	ch := make(chan kaydetSonuc, len(dugumler))
+
+	for _, dugumID := range dugumler {
+		go func(d uint32) {
+			rctx, iptal := context.WithTimeout(ctx, 3*time.Second)
+			defer iptal()
+			c, err := y.kume.Istemci(d)
+			if err == nil {
+				_, err = c.Kaydet(rctx, &kumepb.KaydetIstek{Id: id, Metin: metin, Vektor: v})
+			}
+			ch <- kaydetSonuc{dugumID: d, err: err}
+		}(dugumID)
+	}
+
+	var onaylanan []uint32
+
+	for range dugumler {
+		s := <-ch
+		if s.err == nil {
+			onaylanan = append(onaylanan, s.dugumID)
+
+		}
+	}
+
+	return onaylanan
 }
