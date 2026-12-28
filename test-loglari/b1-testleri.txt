@@ -1,0 +1,145 @@
+Mon Dec 28 07:14:53 PM +03 2026
+=== RUN   TestHedefDugumler
+    yerlesim_test.go:37: dugum-1: 3945
+    yerlesim_test.go:37: dugum-2: 3942
+    yerlesim_test.go:37: dugum-3: 4016
+    yerlesim_test.go:37: dugum-4: 4074
+    yerlesim_test.go:37: dugum-5: 4023
+--- PASS: TestHedefDugumler (0.01s)
+=== RUN   TestEkle
+2026/12/28 19:14:54 dugum-1 kümeye katıldı (127.0.0.1:32885)
+2026/12/28 19:14:54 
+
+Üyeler {canlı: 1, toplam: 1} [
+	Üye 127.0.0.1:32885       dugum-1   CANLI
+]
+2026/12/28 19:14:54 dugum-2 kümeye katıldı (127.0.0.1:42887)
+2026/12/28 19:14:54 
+
+Üyeler {canlı: 2, toplam: 2} [
+	Üye 127.0.0.1:32885       dugum-1   CANLI
+	Üye 127.0.0.1:42887       dugum-2   CANLI
+]
+2026/12/28 19:14:54 dugum-3 kümeye katıldı (127.0.0.1:40643)
+2026/12/28 19:14:54 
+
+Üyeler {canlı: 3, toplam: 3} [
+	Üye 127.0.0.1:32885       dugum-1   CANLI
+	Üye 127.0.0.1:42887       dugum-2   CANLI
+	Üye 127.0.0.1:40643       dugum-3   CANLI
+]
+--- PASS: TestEkle (0.02s)
+PASS
+ok  	vektordeposu/koordinator	1.054s
+Tue Dec 29 02:35:32 AM +03 2026
+=== RUN   TestHedefDugumler
+    yerlesim_test.go:38: dugum-1: 3945
+    yerlesim_test.go:38: dugum-2: 3942
+    yerlesim_test.go:38: dugum-3: 4016
+    yerlesim_test.go:38: dugum-4: 4074
+    yerlesim_test.go:38: dugum-5: 4023
+--- PASS: TestHedefDugumler (0.00s)
+=== RUN   TestEkle
+2026/12/29 02:35:32 dugum-1 kümeye katıldı (127.0.0.1:39625)
+2026/12/29 02:35:32 
+
+Üyeler {canlı: 1, toplam: 1} [
+	Üye 127.0.0.1:39625       dugum-1   CANLI
+]
+2026/12/29 02:35:32 dugum-2 kümeye katıldı (127.0.0.1:45339)
+2026/12/29 02:35:32 
+
+Üyeler {canlı: 2, toplam: 2} [
+	Üye 127.0.0.1:39625       dugum-1   CANLI
+	Üye 127.0.0.1:45339       dugum-2   CANLI
+]
+2026/12/29 02:35:32 dugum-3 kümeye katıldı (127.0.0.1:39729)
+2026/12/29 02:35:32 
+
+Üyeler {canlı: 3, toplam: 3} [
+	Üye 127.0.0.1:39625       dugum-1   CANLI
+	Üye 127.0.0.1:45339       dugum-2   CANLI
+	Üye 127.0.0.1:39729       dugum-3   CANLI
+]
+--- PASS: TestEkle (0.01s)
+=== RUN   TestEkleZamanAsimi
+2026/12/29 02:35:32 dugum-1 kümeye katıldı (127.0.0.1:44599)
+2026/12/29 02:35:32 
+
+Üyeler {canlı: 1, toplam: 1} [
+	Üye 127.0.0.1:44599       dugum-1   CANLI
+]
+2026/12/29 02:35:32 dugum-2 kümeye katıldı (127.0.0.1:44469)
+2026/12/29 02:35:32 
+
+Üyeler {canlı: 2, toplam: 2} [
+	Üye 127.0.0.1:44599       dugum-1   CANLI
+	Üye 127.0.0.1:44469       dugum-2   CANLI
+]
+2026/12/29 02:35:32 dugum-3 kümeye katıldı (127.0.0.1:38403)
+2026/12/29 02:35:32 
+
+Üyeler {canlı: 3, toplam: 3} [
+	Üye 127.0.0.1:44599       dugum-1   CANLI
+	Üye 127.0.0.1:44469       dugum-2   CANLI
+	Üye 127.0.0.1:38403       dugum-3   CANLI
+]
+--- PASS: TestEkleZamanAsimi (3.01s)
+PASS
+ok  	vektordeposu/koordinator	4.033s
+Tue Dec 29 02:38:14 AM +03 2026
+=== RUN   TestHedefDugumler
+    yerlesim_test.go:38: dugum-1: 3945
+    yerlesim_test.go:38: dugum-2: 3942
+    yerlesim_test.go:38: dugum-3: 4016
+    yerlesim_test.go:38: dugum-4: 4074
+    yerlesim_test.go:38: dugum-5: 4023
+--- PASS: TestHedefDugumler (0.00s)
+=== RUN   TestEkle
+2026/12/29 02:38:14 dugum-1 kümeye katıldı (127.0.0.1:39531)
+2026/12/29 02:38:14 
+
+Üyeler {canlı: 1, toplam: 1} [
+	Üye 127.0.0.1:39531       dugum-1   CANLI
+]
+2026/12/29 02:38:14 dugum-2 kümeye katıldı (127.0.0.1:39555)
+2026/12/29 02:38:14 
+
+Üyeler {canlı: 2, toplam: 2} [
+	Üye 127.0.0.1:39531       dugum-1   CANLI
+	Üye 127.0.0.1:39555       dugum-2   CANLI
+]
+2026/12/29 02:38:14 dugum-3 kümeye katıldı (127.0.0.1:35285)
+2026/12/29 02:38:14 
+
+Üyeler {canlı: 3, toplam: 3} [
+	Üye 127.0.0.1:39531       dugum-1   CANLI
+	Üye 127.0.0.1:39555       dugum-2   CANLI
+	Üye 127.0.0.1:35285       dugum-3   CANLI
+]
+--- PASS: TestEkle (0.01s)
+=== RUN   TestEkleZamanAsimi
+2026/12/29 02:38:14 dugum-1 kümeye katıldı (127.0.0.1:34561)
+2026/12/29 02:38:14 
+
+Üyeler {canlı: 1, toplam: 1} [
+	Üye 127.0.0.1:34561       dugum-1   CANLI
+]
+2026/12/29 02:38:14 dugum-2 kümeye katıldı (127.0.0.1:36737)
+2026/12/29 02:38:14 
+
+Üyeler {canlı: 2, toplam: 2} [
+	Üye 127.0.0.1:34561       dugum-1   CANLI
+	Üye 127.0.0.1:36737       dugum-2   CANLI
+]
+2026/12/29 02:38:14 dugum-3 kümeye katıldı (127.0.0.1:42673)
+2026/12/29 02:38:14 
+
+Üyeler {canlı: 3, toplam: 3} [
+	Üye 127.0.0.1:34561       dugum-1   CANLI
+	Üye 127.0.0.1:36737       dugum-2   CANLI
+	Üye 127.0.0.1:42673       dugum-3   CANLI
+]
+--- PASS: TestEkleZamanAsimi (3.01s)
+PASS
+ok  	vektordeposu/koordinator	4.036s
