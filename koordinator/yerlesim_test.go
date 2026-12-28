@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"testing"
+	"time"
 	"vektordeposu/dugum"
 	"vektordeposu/kumepb"
 	"vektordeposu/vektor"
@@ -63,7 +64,7 @@ func TestEkle(t *testing.T) {
 	}
 	sunucular := map[uint32]*grpc.Server{}
 	depolar := map[uint32]*dugum.BellekDepo{}
-	_ = sunucular
+	// _ = sunucular
 
 	for id := uint32(1); id <= 3; id++ {
 		sunucular[id], depolar[id] = testDugumAc(t, kume, id)
@@ -105,6 +106,20 @@ func TestEkle(t *testing.T) {
 		t.Fatalf("beklenen 1 OK + 1 ErrVar + Toplam=2, alınan: ok=%d var=%d toplam=%d", okSayisi, varSayisi, y.Toplam())
 	}
 
+	//killed-replica backup fallback + < R ErrYetersizKopya
+	hedefler, err := y.hedefDugumler(3, kume.CanliUyeler())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sunucular[hedefler[0]].Stop()
+	if err := y.Ekle(context.Background(), 3, "yedek", v); err != nil || y.Toplam() != 3 {
+		t.Fatalf("yedek ekle başarısız: err=%v toplam=%d", err, y.Toplam())
+	}
+	sunucular[hedefler[1]].Stop()
+	if err := y.Ekle(context.Background(), 4, "yok", v); !errors.Is(err, ErrYetersizKopya) || y.Toplam() != 3 {
+		t.Fatalf("beklenen ErrYetersizKopya + Toplam=3, alınan: err=%v toplam=%d", err, y.Toplam())
+	}
+
 }
 
 func testDugumAc(t *testing.T, kume *Kume, id uint32) (*grpc.Server, *dugum.BellekDepo) {
@@ -128,4 +143,71 @@ func testDugumAc(t *testing.T, kume *Kume, id uint32) (*grpc.Server, *dugum.Bell
 	}
 
 	return srv, depo
+}
+
+type yavasDugum struct {
+	kumepb.UnimplementedDugumServer
+	gecikme time.Duration
+}
+
+func (y *yavasDugum) Kaydet(ctx context.Context, r *kumepb.KaydetIstek) (*kumepb.KaydetCevap, error) {
+	select {
+	case <-time.After(y.gecikme):
+		return &kumepb.KaydetCevap{}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestEkleZamanAsimi(t *testing.T) {
+	kume, err := YeniKume(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	y, err := YeniShardYerlesim(kume, 2, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, depo1 := testDugumAc(t, kume, 1)
+	_, depo2 := testDugumAc(t, kume, 2)
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := grpc.NewServer()
+	kumepb.RegisterDugumServer(srv, &yavasDugum{gecikme: 5 * time.Second})
+	go srv.Serve(ln)
+	t.Cleanup(srv.Stop)
+
+	if _, err := kume.UyeOl(context.Background(), &kumepb.UyeOlIstek{DugumId: 3, Adres: ln.Addr().String()}); err != nil {
+		t.Fatal(err)
+	}
+	id := uint64(1)
+	for ; ; id++ {
+		hedefler, _ := y.hedefDugumler(id, kume.CanliUyeler())
+
+		if hedefler[0] == 3 || hedefler[1] == 3 {
+			break
+		}
+
+	}
+
+	basla := time.Now()
+	err = y.Ekle(context.Background(), id, "yavas", make([]byte, vektor.Bayt))
+	sure := time.Since(basla)
+
+	if err != nil {
+		t.Fatalf("Ekle başarısız: %v", err)
+	}
+
+	if sure < 2500*time.Millisecond || sure >= 4500*time.Millisecond {
+		t.Fatalf("Beklenen ~3s zaman aşımı, alınan: %v", sure)
+	}
+
+	if depo1.Sayi() != 1 || depo2.Sayi() != 1 {
+		t.Fatalf("beklenen depo1=1 depo2=1, alınan: %d %d", depo1.Sayi(), depo2.Sayi())
+	}
+
 }
