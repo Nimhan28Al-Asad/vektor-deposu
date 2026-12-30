@@ -211,3 +211,199 @@ func TestEkleZamanAsimi(t *testing.T) {
 	}
 
 }
+
+func TestGetir(t *testing.T) {
+	ctx := context.Background()
+	kume, err := YeniKume(t.TempDir())
+	if err != nil {
+		t.Fatal()
+	}
+	sunucular := map[uint32]*grpc.Server{}
+	y, err := YeniShardYerlesim(kume, 2, t.TempDir())
+	if err != nil {
+		t.Fatal()
+	}
+	for id := uint32(1); id <= 3; id++ {
+		sunucular[id], _ = testDugumAc(t, kume, id)
+	}
+	if err := y.Ekle(ctx, 10, "selam", make([]byte, vektor.Bayt)); err != nil {
+		t.Fatal(err)
+	}
+
+	m, err := y.Getir(ctx, 10)
+	if err != nil || m != "selam" {
+		t.Fatal()
+	}
+	_, err = y.Getir(ctx, 999)
+	if !errors.Is(err, ErrBulunamadi) {
+		t.Fatal()
+	}
+
+	kopyalar := y.katalog[10]
+	sunucular[kopyalar[0]].Stop()
+	m, err = y.Getir(ctx, 10)
+	if err != nil || m != "selam" {
+		t.Fatalf("yedek kopya başarısız: m=%q err=%v", m, err)
+	}
+	sunucular[kopyalar[1]].Stop()
+	m, err = y.Getir(ctx, 10)
+	if !errors.Is(err, ErrErisilemez) {
+		t.Fatalf("yedek kopya başarısız: m=%q err=%v", m, err)
+	}
+}
+
+func (y *yavasDugum) Getir(ctx context.Context, r *kumepb.GetirIstek) (*kumepb.GetirCevap, error) {
+	select {
+	case <-time.After(y.gecikme):
+		return &kumepb.GetirCevap{Bulundu: true, Metin: "gec"}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestGetirZamanAsimi(t *testing.T) {
+	kume, err := YeniKume(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	y, err := YeniShardYerlesim(kume, 2, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, depo1 := testDugumAc(t, kume, 1)
+	if err := depo1.Kaydet(1, "hizli", make([]byte, vektor.Bayt)); err != nil {
+		t.Fatal(err)
+	}
+
+	//starting node 2 with 3second gecikme
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv := grpc.NewServer()
+	kumepb.RegisterDugumServer(srv, &yavasDugum{gecikme: 3 * time.Second})
+	go srv.Serve(ln)
+	t.Cleanup(srv.Stop)
+
+	if _, err := kume.UyeOl(context.Background(), &kumepb.UyeOlIstek{DugumId: 2, Adres: ln.Addr().String()}); err != nil {
+		t.Fatal(err)
+	}
+
+	y.katalog[1] = []uint32{2, 1}
+	basla := time.Now()
+	m, err := y.Getir(context.Background(), 1)
+	sure := time.Since(basla)
+	if (err != nil || m != "hizli") || (sure < 800*time.Millisecond || sure >= 2000*time.Millisecond) {
+		t.Fatalf("m=%q err=%v sure=%v", m, err, sure)
+	}
+}
+
+func TestSor(t *testing.T) {
+	f1 := make([]float32, vektor.Boyut)
+	f1[0] = 1
+	f2 := make([]float32, vektor.Boyut)
+	f2[1] = 1
+	v1, v2 := vektor.Kodla(f1), vektor.Kodla(f2)
+
+	ctx := context.Background()
+	kume, err := YeniKume(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sunucular := map[uint32]*grpc.Server{}
+	//from BellekDepo to DiskDepo after
+	depolar := map[uint32]*dugum.BellekDepo{}
+	for id := uint32(1); id <= 3; id++ {
+		sunucular[id], depolar[id] = testDugumAc(t, kume, id)
+	}
+	y, err := YeniShardYerlesim(kume, 2, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := y.Ekle(ctx, 1, "bir", v1); err != nil {
+		t.Fatal(err)
+	}
+	if err := y.Ekle(ctx, 2, "iki", v2); err != nil {
+		t.Fatal(err)
+	}
+
+	sonuclar, cevap, sorgulanan, err := y.Sor(ctx, v1, 5)
+	if err != nil || cevap != 3 || sorgulanan != 3 || len(sonuclar) != 2 || sonuclar[0].ID != 1 {
+		t.Fatalf("cevap=%d/%d sonuclar=%v err=%v", cevap, sorgulanan, sonuclar, err)
+	}
+
+	if err := depolar[1].Kaydet(99, "yetim", v1); err != nil {
+		t.Fatal(err)
+	}
+	sunucular[1].Stop()
+
+	sonuclar, cevap, sorgulanan, err = y.Sor(ctx, v1, 5)
+	if err != nil || cevap != 2 || sorgulanan != 3 || len(sonuclar) != 2 || sonuclar[0].ID != 1 {
+		t.Fatalf("cevap=%d/%d sonuclar=%v err=%v", cevap, sorgulanan, sonuclar, err)
+	}
+
+}
+
+func (y *yavasDugum) Ara(ctx context.Context, r *kumepb.AraIstek) (*kumepb.AraCevap, error) {
+	select {
+	case <-time.After(y.gecikme):
+		return &kumepb.AraCevap{}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestSorZamanAsimi(t *testing.T) {
+	f1 := make([]float32, vektor.Boyut)
+	f1[0] = 1
+
+	// ctx := context.Background()
+	kume, err := YeniKume(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	y, err := YeniShardYerlesim(kume, 2, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, depo1 := testDugumAc(t, kume, 1)
+	if err := depo1.Kaydet(1, "hizli", make([]byte, vektor.Bayt)); err != nil {
+		t.Fatal(err)
+	}
+	_, depo2 := testDugumAc(t, kume, 2)
+	if err := depo2.Kaydet(2, "hizli", make([]byte, vektor.Bayt)); err != nil {
+		t.Fatal(err)
+	}
+
+	//starting node 3 with 3second gecikme
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv := grpc.NewServer()
+	kumepb.RegisterDugumServer(srv, &yavasDugum{gecikme: 4 * time.Second})
+	go srv.Serve(ln)
+	t.Cleanup(srv.Stop)
+
+	if _, err := kume.UyeOl(context.Background(), &kumepb.UyeOlIstek{DugumId: 3, Adres: ln.Addr().String()}); err != nil {
+		t.Fatal(err)
+	}
+
+	v1 := vektor.Kodla(f1)
+
+	y.katalog[1] = []uint32{1, 2}
+
+	basla := time.Now()
+	sonuclar, cevap, sorgulanan, err := y.Sor(context.Background(), v1, 5)
+	sure := time.Since(basla)
+	if (err != nil || cevap != 2 || sorgulanan != 3 || len(sonuclar) != 1 || sonuclar[0].ID != 1) || (sure < 1800*time.Millisecond || sure >= 3000*time.Millisecond) {
+		t.Fatalf("cevap=%d/%d sonuclar=%v err=%v sure=%v", cevap, sorgulanan, sonuclar, err, sure)
+	}
+
+}

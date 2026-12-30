@@ -122,7 +122,7 @@ func YeniShardYerlesim(kume *Kume, kopya int, veri string) (*ShardYerlesim, erro
 }
 
 func (y *ShardYerlesim) Ekle(ctx context.Context, id uint64, metin string, v []byte) error {
-	// TODO
+	// TODO DONE
 	y.mu.Lock()
 	_, varMi := y.katalog[id]
 	if varMi || y.islemde[id] {
@@ -182,14 +182,96 @@ func (y *ShardYerlesim) Ekle(ctx context.Context, id uint64, metin string, v []b
 }
 
 func (y *ShardYerlesim) Getir(ctx context.Context, id uint64) (string, error) {
-	// TODO
-	return "", ErrYapilmadi
+	//todo done
+	y.mu.Lock()
+	kopyalar, ok := y.katalog[id]
+	if !ok {
+		y.mu.Unlock()
+		return "", ErrBulunamadi
+	}
+	y.mu.Unlock()
+
+	//task2 put live replicas 1rst
+	var canli, olu []uint32
+
+	for _, dugumID := range kopyalar {
+		u, ok := y.kume.Uye(dugumID)
+		if ok && u.Canli {
+			canli = append(canli, dugumID)
+		} else {
+			olu = append(olu, dugumID)
+		}
+	}
+	sirali := append(canli, olu...)
+
+	//task3
+	for _, dugumID := range sirali {
+		c, err := y.kume.Istemci(dugumID)
+		if err != nil {
+			continue
+		}
+
+		rctx, iptal := context.WithTimeout(ctx, time.Second)
+		g, err := c.Getir(rctx, &kumepb.GetirIstek{Id: id})
+		iptal()
+		if err == nil && g.Bulundu {
+			return g.Metin, nil
+		}
+	}
+
+	return "", ErrErisilemez
 }
 
 func (y *ShardYerlesim) Sor(ctx context.Context, v []byte, k int) ([]vektor.Sonuc, int, int, error) {
 	// TODO
+	canlilar := y.kume.CanliUyeler()
+	if len(canlilar) == 0 {
+		return nil, 0, 0, nil
+	}
+	//scatter in paralel
+	type araSonuc struct {
+		sonuclar []*kumepb.Sonuc
+		err      error
+	}
+	ch := make(chan araSonuc, len(canlilar))
+	for _, u := range canlilar {
+		go func(dugumID uint32) {
+			rctx, iptal := context.WithTimeout(ctx, 2*time.Second)
+			defer iptal()
+			c, err := y.kume.Istemci(dugumID)
+			if err != nil {
+				ch <- araSonuc{err: err}
+				return
+			}
+			a, err := c.Ara(rctx, &kumepb.AraIstek{Vektor: v, K: uint32(k)})
+			if err != nil {
+				ch <- araSonuc{err: err}
+				return
+			}
+			ch <- araSonuc{sonuclar: a.Sonuclar}
+		}(u.ID)
+	}
 
-	return nil, 0, 0, ErrYapilmadi
+	var hepsi []vektor.Sonuc
+	gorulan := map[uint64]bool{}
+	cevapVeren := 0
+	for range canlilar {
+		r := <-ch
+		if r.err != nil {
+			continue
+		} else {
+			cevapVeren++
+		}
+		y.mu.Lock()
+		for _, s := range r.sonuclar {
+			if _, ok := y.katalog[s.Id]; ok && !gorulan[s.Id] {
+				gorulan[s.Id] = true
+				hepsi = append(hepsi, vektor.Sonuc{ID: s.Id, Skor: s.Skor, Metin: s.Metin})
+			}
+		}
+		y.mu.Unlock()
+	}
+	return vektor.EnIyiK(hepsi, k), cevapVeren, len(canlilar), nil
 }
 
 func (y *ShardYerlesim) Toplam() int {
