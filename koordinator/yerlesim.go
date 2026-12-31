@@ -223,7 +223,7 @@ func (y *ShardYerlesim) Getir(ctx context.Context, id uint64) (string, error) {
 }
 
 func (y *ShardYerlesim) Sor(ctx context.Context, v []byte, k int) ([]vektor.Sonuc, int, int, error) {
-	// TODO
+
 	canlilar := y.kume.CanliUyeler()
 	if len(canlilar) == 0 {
 		return nil, 0, 0, nil
@@ -275,7 +275,7 @@ func (y *ShardYerlesim) Sor(ctx context.Context, v []byte, k int) ([]vektor.Sonu
 }
 
 func (y *ShardYerlesim) Toplam() int {
-	// TODO
+
 	y.mu.Lock()
 	defer y.mu.Unlock()
 	return len(y.katalog)

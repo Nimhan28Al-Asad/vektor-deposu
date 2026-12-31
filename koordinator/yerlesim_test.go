@@ -50,13 +50,6 @@ func TestHedefDugumler(t *testing.T) {
 }
 
 func TestEkle(t *testing.T) {
-	// ln, _ := net.Listen("tcp", "127.0.0.1:0")
-	// srv := grpc.NewServer()
-	// depo := dugum.YeniBellekDepo()
-	// kumepb.RegisterDugumServer(srv, &dugum.Sunucu{Depo: depo})
-	// go srv.Serve(ln)
-	// t.Cleanup(srv.Stop)
-	// kume.UyeOl(context.Background(), &kumepb.UyeOlIstek{DugumId: id, Adres: ln.Addr().String()})
 
 	kume, err := YeniKume(t.TempDir())
 	if err != nil {
@@ -371,6 +364,7 @@ func TestSorZamanAsimi(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	_, depo1 := testDugumAc(t, kume, 1)
 	if err := depo1.Kaydet(1, "hizli", make([]byte, vektor.Bayt)); err != nil {
 		t.Fatal(err)
