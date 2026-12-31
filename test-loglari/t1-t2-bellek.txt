@@ -1,0 +1,18 @@
+=== T1+T2 (bellek + shard) Fri Jan  1 01:24:05 AM +03 2027 ===
+ADD: id 1000000–1009999, 8 eşzamanlı bağlantı
+İstek:         10000
+Toplam süre:   0.56 sn
+Hız:           17907.3 ADD/sn
+Gecikme (ms):  ort 0.45   p50 0.38   p95 0.89   p99 1.45   en çok 3.87
+Cevaplar:
+  OK                           10000
+DUGUM 1 127.0.0.1:7101 CANLI 4019
+DUGUM 2 127.0.0.1:7102 CANLI 4023
+DUGUM 3 127.0.0.1:7103 CANLI 3983
+DUGUM 4 127.0.0.1:7104 CANLI 3981
+DUGUM 5 127.0.0.1:7105 CANLI 3994
+TOPLAM 10000
+ONCE:  RESULTS 10 5/5
+SONRA: RESULTS 10 4/5
+ASK SONUCLARI BIREBIR AYNI
+20
